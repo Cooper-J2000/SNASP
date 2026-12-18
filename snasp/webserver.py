@@ -127,6 +127,11 @@ class WebHandler(BaseHTTPRequestHandler):
                 session.move_image(image_id, str(body.get("track_id", "")))
                 self._send_json({"ok": True})
                 return
+            if len(parts) == 4 and parts[3] == "uniform-groups" and method == "POST":
+                body = self._json_body()
+                summary = session.uniform_groups(body.get("size"))
+                self._send_json(summary)
+                return
             if len(parts) == 4 and parts[3] == "groups" and method == "POST":
                 body = self._json_body()
                 group = session.add_group(str(body.get("track_id", "")), body.get("image_ids", []))

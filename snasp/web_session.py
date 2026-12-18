@@ -316,6 +316,24 @@ class WebSession:
             self.image_tracks[image_id] = track_id
             self._save_state()
 
+    def _create_group(self, track_id: str, positions: list[int], uniform: bool = False) -> dict:
+        item = combine(self.measurements, positions, self.config.str("COMBINE_WEIGHT", "IVAR"))
+        item.close_reason = "uniform_web" if uniform else "manual_web"
+        item.extra["last_end"] = max(self.measurements[index]["end_rel"] for index in positions)
+        group_id = self.next_group_id
+        self.next_group_id += 1
+        method = "Uniform" if uniform else "Manual"
+        group = {
+            "id": group_id,
+            "track_id": track_id,
+            "image_ids": positions,
+            "_bin": item,
+            "row": self._row_for_bin(item, group_id, f"{method} statistical stack ({len(positions)} images)"),
+        }
+        self.groups.append(group)
+        self.groups.sort(key=lambda value: value["row"]["mjd"])
+        return group
+
     def add_group(self, track_id: str, image_ids: list[int]) -> dict:
         with self.lock:
             self._require_ready()
@@ -338,25 +356,33 @@ class WebSession:
             last = track_images.index(selected[-1])
             if selected != track_images[first:last + 1]:
                 raise ValueError("叠加组必须由设备轨内时间连续的图像组成")
-            positions = selected
-            item = combine(self.measurements, positions, self.config.str("COMBINE_WEIGHT", "IVAR"))
-            item.close_reason = "manual_web"
-            item.extra["last_end"] = max(self.measurements[index]["end_rel"] for index in positions)
-            group_id = self.next_group_id
-            self.next_group_id += 1
-            group = {
-                "id": group_id,
-                "track_id": track_id,
-                "image_ids": positions,
-                "_bin": item,
-                "row": self._row_for_bin(item, group_id, f"Manual statistical stack ({len(positions)} images)"),
-            }
-            self.groups.append(group)
-            self.groups.sort(key=lambda value: value["row"]["mjd"])
+            group = self._create_group(track_id, selected)
             self._invalidate_stacks()
             self._write_export("statistical")
             self._save_state()
             return group
+
+    def uniform_groups(self, size: int) -> dict:
+        with self.lock:
+            self._require_ready()
+            if isinstance(size, bool) or not isinstance(size, int) or size < 2:
+                raise ValueError("均匀分组的每组帧数必须是大于等于 2 的整数")
+            self.groups = []
+            self.next_group_id = 1
+            for track in self.tracks:
+                images = [index for index, value in self.image_tracks.items() if value == track["id"]]
+                images.sort(key=lambda index: (self.measurements[index]["start_mjd"], self.measurements[index]["file"]))
+                for first in range(0, len(images) - size + 1, size):
+                    self._create_group(track["id"], images[first:first + size], uniform=True)
+            self._invalidate_stacks()
+            self._write_export("statistical")
+            self._save_state()
+            grouped_images = sum(len(group["image_ids"]) for group in self.groups)
+            return {
+                "groups": len(self.groups),
+                "grouped_images": grouped_images,
+                "ungrouped_images": len(self.measurements) - grouped_images,
+            }
 
     def delete_group(self, group_id: int) -> None:
         with self.lock:

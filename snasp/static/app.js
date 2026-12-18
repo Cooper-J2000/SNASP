@@ -9,6 +9,7 @@ const app = {
   pollTimer: null,
   refreshing: false,
   gesture: null,
+  zoomGesture: null,
   toastTimer: null,
   view: { sessionId: null, relative: true, scale: "linear", xmin: 0, xmax: 1, ymin: 0, ymax: 1, custom: false },
   geometry: null,
@@ -84,6 +85,7 @@ async function initialize() {
 
   $("configForm").addEventListener("submit", startSession);
   $("addTrackButton").addEventListener("click", addTrack);
+  $("uniformGroupButton").addEventListener("click", uniformGrouping);
   $("relativeTime").addEventListener("change", changeTimeMode);
   $("timeScale").addEventListener("change", () => {
     app.view.scale = $("timeScale").value;
@@ -98,9 +100,14 @@ async function initialize() {
     $(id).addEventListener("keydown", (event) => { if (event.key === "Enter") applyRange(); });
   }
   const tracks = $("deviceTracks");
+  tracks.addEventListener("pointerdown", beginZoomGesture);
   tracks.addEventListener("pointermove", moveGesture);
+  tracks.addEventListener("pointermove", moveZoomGesture);
   tracks.addEventListener("pointerup", endGesture);
+  tracks.addEventListener("pointerup", endZoomGesture);
   tracks.addEventListener("pointercancel", cancelGesture);
+  tracks.addEventListener("pointercancel", cancelZoomGesture);
+  tracks.addEventListener("contextmenu", (event) => event.preventDefault());
   window.addEventListener("resize", debounce(renderCharts, 120));
 }
 
@@ -250,6 +257,8 @@ function updateActionBar() {
   $("stackButton").textContent = stack.status === "running" ? "正在生成 stack-phot…" : stack.status === "ready" ? "重新生成 stack-phot" : "生成 stack-phot 测光数据";
   $("exportButton").disabled = stack.status === "running";
   $("addTrackButton").disabled = stack.status === "running";
+  $("uniformGroupButton").disabled = stack.status === "running";
+  $("uniformGroupSize").disabled = stack.status === "running";
 }
 
 function imageStart(image) { return app.view.relative ? image.start_rel : image.start_mjd; }
@@ -465,6 +474,13 @@ function renderTracks() {
       svg.append(rect);
     }
   });
+  if (app.zoomGesture) {
+    const anchorX = geometry.left + app.zoomGesture.ratio * (geometry.right - geometry.left);
+    svg.append(svgElement("line", {
+      x1: anchorX, x2: anchorX, y1: top, y2: top + state.tracks.length * rowHeight - 5,
+      class: "zoom-anchor",
+    }));
+  }
   drawTimeAxis(svg, geometry, height - 40);
   svg.append(svgElement("text", { x: 16, y: 14, class: "track-subtitle" }, "设备 / 图像操作"));
 }
@@ -485,6 +501,74 @@ function eventPoint(svg, event) {
   point.x = event.clientX;
   point.y = event.clientY;
   return point.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+function zoomCoordinate(value) {
+  return app.view.scale === "log" ? Math.log(value) : value;
+}
+
+function zoomCoordinateValue(value) {
+  return app.view.scale === "log" ? Math.exp(value) : value;
+}
+
+function beginZoomGesture(event) {
+  if (event.button !== 2 || !app.session || app.session.status !== "ready" || app.gesture) return;
+  const point = eventPoint($("deviceTracks"), event);
+  const { left, right } = app.geometry;
+  if (point.x < left || point.x > right) return;
+  event.preventDefault();
+  const svg = $("deviceTracks");
+  svg.setPointerCapture(event.pointerId);
+  const ratio = (point.x - left) / (right - left);
+  const low = zoomCoordinate(app.view.xmin);
+  const initialSpan = zoomCoordinate(app.view.xmax) - low;
+  const minimum = app.view.scale === "log" ? 1e-5 : app.view.relative ? 0.001 : 1e-8;
+  app.zoomGesture = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    ratio,
+    anchor: low + ratio * initialSpan,
+    initialSpan,
+    minimumSpan: Math.min(initialSpan, minimum),
+    maximumSpan: initialSpan * 100,
+  };
+  svg.classList.add("zooming");
+  $("tooltip").classList.add("hidden");
+}
+
+function moveZoomGesture(event) {
+  const gesture = app.zoomGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  event.preventDefault();
+  const distance = event.clientX - gesture.startX;
+  const requestedSpan = gesture.initialSpan * Math.exp(-distance * 0.008);
+  const span = Math.max(gesture.minimumSpan, Math.min(gesture.maximumSpan, requestedSpan));
+  const minimum = gesture.anchor - gesture.ratio * span;
+  app.view.xmin = zoomCoordinateValue(minimum);
+  app.view.xmax = zoomCoordinateValue(minimum + span);
+  app.view.custom = true;
+  syncAxisControls();
+  renderCharts();
+}
+
+function finishZoomGesture(event) {
+  const gesture = app.zoomGesture;
+  if (!gesture || event && event.pointerId !== gesture.pointerId) return;
+  const svg = $("deviceTracks");
+  app.zoomGesture = null;
+  svg.classList.remove("zooming");
+  if (event && svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+  renderTracks();
+}
+
+function endZoomGesture(event) {
+  if (!app.zoomGesture || event.pointerId !== app.zoomGesture.pointerId) return;
+  event.preventDefault();
+  finishZoomGesture(event);
+}
+
+function cancelZoomGesture() {
+  finishZoomGesture();
 }
 
 function beginGesture(event, imageId, trackId) {
@@ -592,6 +676,24 @@ async function endGesture(event) {
 function cancelGesture() {
   app.gesture = null;
   $("deviceTracks").querySelectorAll(".selection-outline").forEach((element) => element.remove());
+}
+
+async function uniformGrouping() {
+  const size = Number($("uniformGroupSize").value);
+  if (!Number.isInteger(size) || size < 2) return toast("每组帧数必须是大于等于 2 的整数", true);
+  if (app.session.groups.length) {
+    const replace = confirm("均匀分组将替换当前所有叠加组，并清除已有 stack-phot 结果。是否继续？");
+    if (!replace) return;
+  }
+  try {
+    const summary = await api(`/api/sessions/${app.session.id}/uniform-groups`, {
+      method: "POST", body: { size },
+    });
+    await refreshState();
+    toast(`均匀分组完成：${summary.groups} 个组，${summary.grouped_images} 张图像入组，${summary.ungrouped_images} 张余留单帧`);
+  } catch (error) {
+    toast(error.message, true);
+  }
 }
 
 async function addTrack() {

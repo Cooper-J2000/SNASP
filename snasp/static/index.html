@@ -145,12 +145,21 @@
             <div class="eyebrow">EXPOSURE TIMELINE</div>
             <h2>设备轨</h2>
           </div>
-          <button id="addTrackButton" class="button subtle" type="button">添加设备轨</button>
+          <div class="timeline-actions">
+            <div class="uniform-group-control">
+              <span>每轨</span>
+              <input id="uniformGroupSize" type="number" min="2" step="1" value="2" aria-label="每条设备轨每组图像数量">
+              <span>帧 / 组</span>
+              <button id="uniformGroupButton" class="button subtle" type="button">均匀分组</button>
+            </div>
+            <button id="addTrackButton" class="button subtle" type="button">添加设备轨</button>
+          </div>
         </div>
         <div class="interaction-hint">
           <span><i class="hint-line horizontal"></i>同轨横向拖动：建立叠加组</span>
           <span><i class="hint-line vertical"></i>跨轨纵向拖动：移动图像</span>
           <span>双击组外框：解除分组</span>
+          <span>右键左右拖动：以点击位置缩放时间轴</span>
         </div>
         <div class="chart-scroll">
           <svg id="deviceTracks" class="device-tracks" role="img" aria-label="FITS 图像设备时间轨"></svg>

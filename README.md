@@ -56,10 +56,11 @@ python -m snasp.web --no-browser --host 127.0.0.1 --port 8765
 1. Select one band and configure the image path, output path, reference catalog, target coordinates, and reference epoch.
 2. Expand **Advanced parameter configuration** to adjust calibration, aperture, detection, and stacking settings.
 3. Load the images and run per-exposure photometry.
-4. Drag horizontally along one device track to create a group of consecutive exposures.
-5. Drag an ungrouped exposure vertically to move it to another device track without changing its time.
-6. Double-click a group outline to remove the group.
-7. Generate stacked-image photometry and export the resulting tables.
+4. Optionally enter an integer of at least two in the device-track toolbar and click **Uniform grouping**. Each track is independently ordered by time and divided into complete groups of N frames; any remainder smaller than N stays ungrouped. This replaces the current grouping scheme.
+5. Drag horizontally along one device track to create a group of consecutive exposures.
+6. Drag an ungrouped exposure vertically to move it to another device track without changing its time.
+7. Double-click a group outline to remove the group.
+8. Generate stacked-image photometry and export the resulting tables.
 
 Device tracks are initially derived from the FITS `TELESCOP` and `INSTRUME` keywords. Each segment represents one exposure, using its start time and exposure duration. Hovering over a segment displays its file name and metadata.
 
@@ -71,7 +72,7 @@ The light curve uses:
 
 Detections have horizontal and vertical error bars. Upper limits use an inverted triangle and a horizontal time-coverage line without a vertical error bar. The magnitude axis is reversed so that brighter magnitudes appear higher.
 
-The time axis supports linear or logarithmic seconds relative to T0, and linear MJD. Logarithmic relative time displays only positive times.
+The time axis supports linear or logarithmic seconds relative to T0, and linear MJD. Logarithmic relative time displays only positive times. Hold the right mouse button on a device track and drag horizontally to zoom around the clicked time: drag right to zoom in or left to zoom out. The clicked time remains anchored at its original screen position, and the light curve follows the same range.
 
 ## Command-line pipeline
 

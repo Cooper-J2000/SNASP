@@ -113,6 +113,10 @@ legend { padding: 0 7px; color: #344054; font-size: 12px; font-weight: 650; }
 .timeline-panel, .lightcurve-panel { padding: 20px 20px 12px; min-width: 0; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
 .section-heading h2 { margin: 2px 0 0; font-size: 18px; letter-spacing: -.01em; }
+.timeline-actions, .uniform-group-control { display: flex; align-items: center; gap: 9px; }
+.timeline-actions { flex-wrap: wrap; justify-content: flex-end; }
+.uniform-group-control { padding-right: 12px; border-right: 1px solid var(--line); color: var(--muted); font-size: 11px; white-space: nowrap; }
+.uniform-group-control input { width: 62px; height: 33px; padding: 0 7px; text-align: center; }
 .eyebrow { color: #8a96a8; font-size: 9px; font-weight: 700; letter-spacing: .16em; }
 .interaction-hint { display: flex; flex-wrap: wrap; gap: 20px; padding: 9px 12px; background: #f8fafc; border-radius: 7px; color: var(--muted); font-size: 11px; }
 .interaction-hint span { display: flex; align-items: center; gap: 6px; }
@@ -122,6 +126,8 @@ legend { padding: 0 7px; color: #344054; font-size: 12px; font-weight: 650; }
 .chart-scroll { width: 100%; overflow-x: auto; }
 svg { display: block; width: 100%; user-select: none; }
 .device-tracks { min-width: 850px; margin-top: 6px; touch-action: none; }
+.device-tracks.zooming { cursor: ew-resize; }
+.zoom-anchor { stroke: #344054; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
 .lightcurve { min-width: 850px; height: 490px; }
 .chart-bg { fill: #fff; }
 .grid-line { stroke: #edf0f4; stroke-width: 1; }
