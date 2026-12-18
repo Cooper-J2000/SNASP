@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SNASP · 交互式叠加测光</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div>
+        <h1>SNASP</h1>
+        <p>交互式叠加测光工作台</p>
+      </div>
+    </div>
+    <div id="sessionBadge" class="session-badge">尚未开始</div>
+  </header>
+
+  <main>
+    <section class="config-panel panel">
+      <form id="configForm">
+        <div class="common-grid">
+          <label>波段
+            <input data-config="BAND" list="bandOptions" required autocomplete="off">
+            <datalist id="bandOptions">
+              <option value="u"><option value="g"><option value="r"><option value="i"><option value="z">
+              <option value="B"><option value="V"><option value="R"><option value="I"><option value="J"><option value="H"><option value="K">
+            </datalist>
+          </label>
+          <label>参考星表
+            <select data-config="ASTREF_CATALOG" id="catalogSelect"></select>
+          </label>
+          <label class="span-2">待处理图像路径
+            <input data-config="IMAGENAME" required placeholder="目录、通配符、逗号列表或 @文件列表">
+          </label>
+          <label class="span-2">输出结果路径
+            <input data-config="OUTPUT_DIR" required>
+          </label>
+          <label>目标 RA
+            <input data-config="OBJRA" required placeholder="20:14:57.041 或角度">
+          </label>
+          <label>目标 Dec
+            <input data-config="OBJDEC" required placeholder="+81:46:43.830 或角度">
+          </label>
+          <label class="span-2">参考时刻 T0
+            <input data-config="T0" required>
+          </label>
+          <label>T0 格式
+            <select data-config="T0_FORMAT">
+              <option>UTC</option><option>MJD</option><option>JD</option>
+            </select>
+          </label>
+        </div>
+
+        <details id="advancedSettings" class="advanced-settings">
+          <summary>详细参数配置 <span>孔径、定标、叠加与输出</span></summary>
+          <div class="advanced-body">
+            <fieldset>
+              <legend>图像与星表</legend>
+              <div class="advanced-grid">
+                <label class="span-2">本地星表路径<input data-config="LOCAL_REFCAT"></label>
+                <label>星表搜索半径（deg）<input data-config="ASTREF_RADIUS"></label>
+                <label>星表超时（s）<input data-config="REF_TIMEOUT" type="number" min="1"></label>
+                <label>增益（e⁻/ADU）<input data-config="GAIN"></label>
+                <label>图像 HDU<input data-config="IMAGE_HDU" type="number"></label>
+                <label>DATE-OBS 为中点<select data-config="DATE_OBS_IS_MID"><option value="N">否</option><option value="Y">是</option></select></label>
+                <label>跳过坏帧<select data-config="SKIP_BAD"><option value="N">否</option><option value="Y">是</option></select></label>
+                <label>排除 T0 前曝光<select data-config="EXCLUDE_PRE_T0"><option value="N">否</option><option value="Y">是</option></select></label>
+                <label>混合波段时筛选<input data-config="FILTER_INPUT_BAND" type="hidden"><span class="field-note">按所选波段筛选</span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>测光与定标</legend>
+              <div class="advanced-grid">
+                <label>零点模式<select data-config="ZP_MODE"><option>PER_IMAGE</option><option>FIXED</option></select></label>
+                <label>固定零点<input data-config="FIXED_ZP" type="number" step="any"></label>
+                <label>孔径半径（arcsec）<input data-config="APERTURE_RADIUS_ARCSEC" type="number" step="any" min="0"></label>
+                <label>孔径直径 / FWHM<input data-config="APERTURE_DIAM_FWHM" type="number" step="any" min="0.1"></label>
+                <label>背景环内径 / FWHM<input data-config="BKG_RIN_FWHM" type="number" step="any"></label>
+                <label>背景环外径 / FWHM<input data-config="BKG_ROUT_FWHM" type="number" step="any"></label>
+                <label>检测阈值（σ）<input data-config="DETECT_THRESH" type="number" step="any"></label>
+                <label>初始 FWHM（pix）<input data-config="INITIAL_FWHM" type="number" step="any"></label>
+                <label>匹配半径（arcsec）<input data-config="MATCH_RADIUS_ARCSEC" type="number" step="any"></label>
+                <label>定标星最小 SNR<input data-config="CALIB_SNR_MIN" type="number" step="any"></label>
+                <label>最少定标星<input data-config="MIN_CALIBRATORS" type="number" min="1"></label>
+                <label>系统星等误差<input data-config="SYSTEMATIC_ERR" type="number" step="any" min="0"></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>分组与叠加</legend>
+              <div class="advanced-grid">
+                <label>检测 SNR 阈值<input data-config="SNR_MIN" type="number" step="any" min="0.1"></label>
+                <label>上限置信度（σ）<input data-config="UPPERLIMIT_SIGMA" type="number" step="any" min="0.1"></label>
+                <label>统计合并权重<select data-config="COMBINE_WEIGHT"><option value="IVAR">逆方差</option><option value="EXPOSURE">曝光时间</option></select></label>
+                <label>叠加方法<select data-config="STACK_METHOD"><option>AUTO</option><option>MEAN</option><option>MEDIAN</option><option>SIGMA_CLIP</option></select></label>
+                <label>Sigma clipping<input data-config="STACK_SIGMA" type="number" step="any" min="0.1"></label>
+                <label>最大剔除迭代<input data-config="STACK_MAXITER" type="number" min="1"></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>输出元数据</legend>
+              <div class="advanced-grid">
+                <label>星等系统<select data-config="MAG_SYSTEM"><option>AB</option><option>Vega</option></select></label>
+                <label>数据来源<input data-config="REFERENCE"></label>
+                <label>望远镜覆盖<input data-config="TELESCOPE"></label>
+                <label>仪器覆盖<input data-config="INSTRUMENT"></label>
+                <label>银河系消光改正<select data-config="GEXT_CORR"><option value="N">否</option><option value="Y">是</option></select></label>
+                <label>宿主已扣除<select data-config="HOST_SUBTRACTED"><option value="N">否</option><option value="Y">是</option></select></label>
+              </div>
+            </fieldset>
+          </div>
+        </details>
+
+        <div class="config-actions">
+          <p>一次处理一个波段；路径在运行 SNASP 的计算机上解析。</p>
+          <button id="startButton" class="button primary" type="submit">
+            <span class="button-label">加载图像并开始测光</span><span class="spinner hidden"></span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section id="progressPanel" class="progress-panel panel hidden">
+      <div class="progress-copy">
+        <strong id="progressPhase">准备处理</strong>
+        <span id="progressCount"></span>
+      </div>
+      <div class="progress-track"><div id="progressBar"></div></div>
+      <p id="progressError" class="error-text hidden"></p>
+    </section>
+
+    <section id="emptyState" class="empty-state panel">
+      <div class="empty-graphic">⌁</div>
+      <h2>从逐帧测光开始</h2>
+      <p>配置上方参数并加载 FITS 图像。完成后可在这里拖拽建立叠加组。</p>
+    </section>
+
+    <div id="workspace" class="workspace hidden">
+      <section class="panel timeline-panel">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">EXPOSURE TIMELINE</div>
+            <h2>设备轨</h2>
+          </div>
+          <button id="addTrackButton" class="button subtle" type="button">添加设备轨</button>
+        </div>
+        <div class="interaction-hint">
+          <span><i class="hint-line horizontal"></i>同轨横向拖动：建立叠加组</span>
+          <span><i class="hint-line vertical"></i>跨轨纵向拖动：移动图像</span>
+          <span>双击组外框：解除分组</span>
+        </div>
+        <div class="chart-scroll">
+          <svg id="deviceTracks" class="device-tracks" role="img" aria-label="FITS 图像设备时间轨"></svg>
+        </div>
+      </section>
+
+      <section class="panel lightcurve-panel">
+        <div class="section-heading lightcurve-heading">
+          <div>
+            <div class="eyebrow">PHOTOMETRY</div>
+            <h2>光变图</h2>
+          </div>
+          <div class="legend">
+            <span><i class="legend-dot single"></i>单帧</span>
+            <span><i class="legend-dot statistical"></i>Statistical</span>
+            <span><i class="legend-dot stacked"></i>Stack-phot</span>
+          </div>
+        </div>
+        <div class="axis-toolbar">
+          <label class="toggle-label"><input id="relativeTime" type="checkbox" checked>以参考时刻计</label>
+          <label>时间刻度<select id="timeScale"><option value="linear">线性</option><option value="log">对数</option></select></label>
+          <span class="toolbar-separator"></span>
+          <label>横轴最小<input id="xMin" type="number" step="any"></label>
+          <label>横轴最大<input id="xMax" type="number" step="any"></label>
+          <label>星等最小<input id="yMin" type="number" step="any"></label>
+          <label>星等最大<input id="yMax" type="number" step="any"></label>
+          <button id="applyRange" class="button subtle" type="button">应用范围</button>
+          <button id="resetRange" class="button text" type="button">恢复默认</button>
+        </div>
+        <div class="chart-scroll">
+          <svg id="lightcurve" class="lightcurve" role="img" aria-label="交互式测光光变图"></svg>
+        </div>
+        <p id="axisNote" class="axis-note"></p>
+      </section>
+
+      <section class="action-bar panel">
+        <div>
+          <strong id="groupSummary">尚未建立叠加组</strong>
+          <p id="stackSummary">蓝色点会随手动分组实时更新</p>
+        </div>
+        <div class="action-buttons">
+          <button id="stackButton" class="button primary green" type="button">生成 stack-phot 测光数据</button>
+          <button id="exportButton" class="button secondary" type="button">导出测光数据表</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="tooltip" class="tooltip hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
